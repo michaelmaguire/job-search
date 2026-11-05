@@ -226,7 +226,7 @@ def outside_commute(meta, patterns=None):
     'Switzerland' are never flagged."""
     patterns = commute_patterns() if patterns is None else patterns
     loc = str(meta.get("location") or "").strip()
-    if not patterns or not loc or re.search(r"remote", loc, re.I):
+    if not patterns or not loc or re.search(r"remote|home[- ]?based", loc, re.I):  # Canonical says "Home based - EMEA"
         return None
     if any(re.search(p, loc, re.I) for p in patterns):
         return None
