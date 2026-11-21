@@ -9,6 +9,8 @@
     {% if snapshots %}{% set snap = snapshots|sort|last %}· <a href="{{ url_for('job_file', job_id=j.id, name=snap) }}" target="_blank" title="PDF of the advert page saved as {{ snap }}">original advert</a>
     {% else %}· <span class="muted" title="no PDF of the advert saved yet - use Save PDF of advert page under Files (details)">original advert (no PDF yet)</span>{% endif %}
     {% if j.url %}· <a href="{{ j.url }}" target="_blank" rel="noopener" title="{{ j.url }}">URL</a>{% endif %}</div>
+  {% if j.also_listed %}<div class="small" style="margin-top:.2rem">Also listed{% if j.first_seen %} (first seen {{ j.first_seen }}){% endif %}:
+    {% for x in j.also_listed %}<a href="{{ x.url }}" target="_blank" rel="noopener" title="{{ x.url }}">{{ (x.source or "link").partition(":")[0] }}</a>{% if x.location %} {{ x.location }}{% endif %}{% if x.seen %} ({{ x.seen }}){% endif %}{{ "" if loop.last else " · " }}{% endfor %}</div>{% endif %}
   {% if via %}<div class="small" style="margin-top:.3rem">Via recruiter <a href="{{ url_for('recruiter', conv_id=via.id) }}"><b>{{ via.contact }}</b>{% if via.agency %} ({{ via.agency }}){% endif %}</a>
     · {{ via.messages|length }} messages</div>{% endif %}
   <div style="margin-top:.5rem">

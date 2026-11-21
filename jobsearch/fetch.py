@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 import requests
 import yaml
 
-from . import alerts
+from . import alerts, dedupe
 from .blocklist import Checker
 from .jobs import (
     JOBS,
@@ -373,7 +373,11 @@ def run(dry_run=False, commit=False, progress=None):
     new, errors = [], []
     blocked = Checker()
     undated = {} if dry_run else undated_jobs()
-    saved = {same_url(j.get("url")) for j in all_jobs() if j.get("url")}
+    saved_jobs = all_jobs()
+    saved = {same_url(u) for j in saved_jobs
+             for u in [j.get("url")] + [x.get("url") for x in j.get("also_listed") or []] if u}
+    known = dedupe.Index(saved_jobs)
+    merged = 0
 
     names = company_names(cfg)
     todo = list(boards(cfg, blocked))
@@ -405,8 +409,18 @@ def run(dry_run=False, commit=False, progress=None):
                     job["company"] = names.get(f"{source}:{board}", job["company"])
                 if job["url"] in undated and job.get("posted"):
                     set_posted(undated.pop(job["url"]), job["posted"])
-                if job["url"] in seen or same_url(job["url"]) in saved or not matches(cfg, job) \
-                        or blocked.company(job["company"]):
+                if job["url"] in seen or same_url(job["url"]) in saved:
+                    continue
+                same = known.matches(job["company"], job["title"])
+                kept = [j for j in same if dedupe.acted_on(j)]
+                if kept:  # you've already dealt with this job: remember the link, don't bring it back
+                    if not dry_run:
+                        dedupe.add_listing(kept[0]["id"], dedupe.listing({**job, "source": f"{source}:{board}"}))
+                        seen.add(job["url"])
+                    saved.add(same_url(job["url"]))
+                    log.info("    already saved as %s: %s", kept[0]["id"], job["title"])
+                    continue
+                if not matches(cfg, job) or blocked.company(job["company"]):
                     continue
                 if job.get("text") is None and job.get("ref") and source in DETAILS:
                     tell(status="advert", title=job["title"], **where)
@@ -421,10 +435,22 @@ def run(dry_run=False, commit=False, progress=None):
                 if s < cfg.get("min_score", 0):
                     continue
                 seen.add(job["url"])
-                job_id = "(dry run)" if dry_run else create_job(
-                    job["company"], job["title"], job["location"], job["url"], f"{source}:{board}",
-                    job["text"] or "", s, {"posted": job.get("posted"), **(job.get("extra") or {})})
-                new.append({**job, "score": s, "id": job_id})
+                saved.add(same_url(job["url"]))
+                if dry_run:
+                    if not same:
+                        new.append({**job, "score": s, "id": "(dry run)"})
+                    continue
+                job_id = create_job(job["company"], job["title"], job["location"], job["url"], f"{source}:{board}",
+                                    job["text"] or "", s, {"posted": job.get("posted"), **(job.get("extra") or {})})
+                if same:  # still untouched in the Inbox: this newest listing replaces it
+                    folded = dedupe.fold(job_id, [j["id"] for j in same])
+                    for old_id in folded:
+                        known.remove(old_id)
+                    merged += 1
+                    log.info("    %s replaces %s (same job)", job_id, ", ".join(folded))
+                known.add({"id": job_id, "company": job["company"], "title": job["title"], "status": "new"})
+                if not same:
+                    new.append({**job, "score": s, "id": job_id})
             tell(status="done", listed=listed, new=len(new) - before, **where)
         except Exception as e:  # one broken board shouldn't stop the run
             errors.append(f"{source}:{board}: {e}")
@@ -438,7 +464,7 @@ def run(dry_run=False, commit=False, progress=None):
         lines += ["", "## Source errors", ""] + [f"- {e}" for e in errors]
     digest = "\n".join(lines) + "\n"
 
-    log.info("fetch finished: %d new adverts, %d source errors", len(new), len(errors))
+    log.info("fetch finished: %d new adverts, %d relisted jobs merged, %d source errors", len(new), merged, len(errors))
     if not dry_run:
         seen_file.write_text("\n".join(sorted(seen)) + "\n")
         (SEARCH / "latest-digest.md").write_text(digest, encoding="utf-8")

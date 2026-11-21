@@ -73,7 +73,7 @@
     </div></td>
     <td>{{ j.score }}</td>
     <td>{{ j.company }}</td>
-    <td><a href="{{ url_for('job', job_id=j.id) }}">{{ j.title }}</a>{% if j.summary_only %} <span class="pill" title="Only a summary was fetched - paste the full advert on the job page">summary</span>{% endif %}</td>
+    <td><a href="{{ url_for('job', job_id=j.id) }}">{{ j.title }}</a>{% if j.summary_only %} <span class="pill" title="Only a summary was fetched - paste the full advert on the job page">summary</span>{% endif %}{% if j.also_listed %} <span class="pill" title="Listed {{ j.also_listed|length + 1 }} times (reposts or other countries/sites) - merged into this one">×{{ j.also_listed|length + 1 }}</span>{% endif %}</td>
     <td class="small">{{ j.location }}</td>
     <td class="small" title="{{ j.source or 'unknown' }}">{% set src = (j.source or "").partition(":")[0] or "unknown" %}{% if j.url %}<a href="{{ j.url }}">{{ src }}</a>{% else %}{{ src }}{% endif %}</td>
     {% if any_salary %}<td class="small" style="white-space:nowrap">{{ (j.salary or "").replace("CHF ", "") }}</td>{% endif %}

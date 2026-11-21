@@ -21,6 +21,14 @@ def cmd_fetch(a):
     return 1 if errors and a.strict else 0
 
 
+def cmd_dedupe(a):
+    from .dedupe import cleanup
+    done = cleanup(dry_run=a.dry_run)
+    for keep, folded in done:
+        print(f"{keep}  <-  {', '.join(folded)}")
+    print(f"{sum(len(f) for _, f in done)} duplicate adverts {'would be ' if a.dry_run else ''}folded into {len(done)} jobs")
+
+
 def cmd_add_job(a):
     """Save an advert found elsewhere (LinkedIn, company site...). Text from --text-file or stdin."""
     text = Path(a.text_file).read_text(encoding="utf-8") if a.text_file else sys.stdin.read()
@@ -161,6 +169,10 @@ def main(argv=None):
     s.add_argument("--commit", action="store_true", help="git-commit new adverts in the data repo")
     s.add_argument("--strict", action="store_true", help="exit 1 if any source failed")
     s.set_defaults(func=cmd_fetch)
+
+    s = sub.add_parser("dedupe", help="fold adverts saved twice (reposts, per-country listings) into one job")
+    s.add_argument("--dry-run", action="store_true")
+    s.set_defaults(func=cmd_dedupe)
 
     s = sub.add_parser("add-job", help="save an advert found elsewhere (text on stdin or --text-file)")
     s.add_argument("--company", required=True)
