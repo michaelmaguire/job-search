@@ -13,7 +13,7 @@ the first time):
 ```sh
 git clone git@github.com:<you>/job-search.git     # your fork
 cd job-search
-./run.sh                      # sets up, starts the app and opens http://127.0.0.1:8765/
+./run.sh                      # sets up, starts the app and opens http://127.0.0.1:8766/
 ```
 
 `./run.sh` runs `./setup.sh` each time, then starts the app (Ctrl-C to stop). To set up without starting it,
@@ -126,7 +126,7 @@ The local app works directly on your clone of your records, and adds what a brow
 - **The command line** (`jobsearch ...`) and Claude Code skills in this directory: `/find-jobs`, `/add-job`,
   `/cover-letter`, `/log-effort`.
 
-The local app opens at http://127.0.0.1:8765/ and is reachable from your own computer only. Its records live in
+The local app opens at http://127.0.0.1:8766/ and is reachable from your own computer only. Its records live in
 `data/`, a clone of your own private records repository; [Setup](#setup) sets it up.
 
 ### Setup
@@ -171,7 +171,7 @@ Personal settings live in your data repository, plus a few places outside it:
 ```sh
 ./run.sh                      # or: .venv/bin/jobsearch serve
 ```
-Then open http://127.0.0.1:8765/ (local only; stop with Ctrl-C).
+Then open http://127.0.0.1:8766/ (local only; stop with Ctrl-C).
 
 ## Publishing the browser version
 
@@ -182,7 +182,7 @@ To try changes before publishing, run `python3 -m http.server 8790` in this fold
 ## Use
 
 ```sh
-.venv/bin/jobsearch serve                 # web app on http://127.0.0.1:8765/
+.venv/bin/jobsearch serve                 # web app on http://127.0.0.1:8766/
 .venv/bin/jobsearch fetch [--commit]      # poll boards (or use "Fetch new adverts" in the web inbox); new adverts land in data/jobs/ with status "new"
 .venv/bin/jobsearch list --status shortlisted
 .venv/bin/jobsearch add-job --company X --title Y --url U < advert.txt

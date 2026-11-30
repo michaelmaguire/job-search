@@ -242,7 +242,7 @@ def main(argv=None):
     s.set_defaults(func=cmd_gmail)
 
     s = sub.add_parser("serve", help="run the local web app")
-    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--port", type=int, default=8766)
     s.set_defaults(func=cmd_serve)
 
     a = p.parse_args(argv)
