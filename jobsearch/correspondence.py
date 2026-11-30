@@ -35,6 +35,13 @@ ACK_RE = re.compile(
     r"eingang ihrer bewerbung|bewerbung (?:ist )?(?:erhalten|eingegangen)|(?:vielen )?dank für (?:ihre|deine) bewerbung|"
     r"abbiamo ricevuto|grazie per (?:la (?:sua|tua) candidatura|aver(?:ci)? inviato)|"
     r"nous avons (?:bien )?reçu|merci (?:pour|de) votre candidature", re.I)
+# Mail advertising jobs, never about an application of yours, whatever company or wording it contains:
+# the body (or subject) starts with "Your job alert", or the subject is like "Jobs you may be interested in".
+ALERT_START_RE = re.compile(r"[\W_]*your job alert", re.I)
+ALERT_SUBJECT_RE = re.compile(
+    r"\b(?:jobs?|roles?|positions?|vacanc(?:y|ies)|openings?|opportunit(?:y|ies)) (?:that |which )?"
+    r"(?:you (?:may|might|could|would|will|['’]?ll) (?:also )?(?:be interested in|like|love)|"
+    r"(?:may|might|could|would) (?:also )?(?:interest you|be of interest))", re.I)
 SEARCH_WORDS = ("application", "applying", "candidacy", "bewerbung", "candidatura", "candidature")
 
 
@@ -86,6 +93,13 @@ def guess_kind(text):
     if REJECTION_RE.search(text or ""):
         return "rejection"
     return "acknowledgement" if ACK_RE.search(text or "") else "other"
+
+
+def is_job_alert(subject, body):
+    """True if an email advertises jobs, so it isn't a reply to an application. Only the subject and the
+    start of the body count: a real rejection may well end with "other jobs you may be interested in"."""
+    subject = " ".join((subject or "").split())
+    return bool(ALERT_START_RE.match(subject) or ALERT_SUBJECT_RE.search(subject) or ALERT_START_RE.match(body or ""))
 
 
 def as_text(msg):
@@ -161,6 +175,8 @@ def gmail_candidates(days=30, limit=50, fetch=None):
     for m in fetch(gmail_query(days), limit, full=True):
         addr = _address(m["from"])
         if m["message_id"] in skip or addr in mine:
+            continue
+        if is_job_alert(m["subject"], m["body"]):
             continue
         text = as_text(m)
         kind = guess_kind(text)

@@ -31,7 +31,7 @@ class Applications(unittest.TestCase):
         efforts.write([r for r in efforts.read() if r["job_id"] not in (self.six, self.other)])  # ids carry today's date
         for j in (self.six, self.other):
             jobs.set_status(j, "applied")
-            efforts.ensure_application(j)
+            efforts.ensure_application(j, date="2026-10-01")  # before the emails, whatever today is
         self.client = web.create_app().test_client()
         self.client.get("/")
         with self.client.session_transaction() as s:
@@ -148,6 +148,20 @@ class GmailCheck(Applications):
         self.assertIn("newer_than:14d", self.fetched[0])
         self.assertIn('"acme"', self.fetched[0])  # open applications' companies are searched for
         self.assertEqual(jobs.load(self.six)["status"], "applied")  # nothing saved by looking
+
+    def test_job_alerts_are_not_replies_to_applications(self):
+        sender = "Example Exchange Recruiting <noreply@example-exchange.ch>"
+        body = "Senior Software Engineer at Example Exchange AG. Thank you for applying through us."  # would match otherwise
+        alerts = [gmail_msg("<a1@x>", sender, "Senior Software Engineer", "\n\u200b Your job alert for Engineer\n" + body),
+                  gmail_msg("<a2@x>", sender, "Jane, jobs you may be interested in", body),
+                  gmail_msg("<a3@x>", sender, "New roles that might interest you", body),
+                  gmail_msg("<a4@x>", sender, "Your job alert: 3 new jobs", body)]
+        self.assertEqual(correspondence.gmail_candidates(fetch=lambda *a, **k: alerts), [])
+        real = [gmail_msg("<r1@x>", sender, "Senior Software Engineer", body),  # the same email without the alert wording
+                gmail_msg("<r2@x>", sender, "Your application", "Unfortunately we chose other candidates. See our site "
+                          "for jobs you may be interested in, or manage your job alert.", date="Fri, 23 Oct 2026 10:00:00 +0200")]
+        found = correspondence.gmail_candidates(fetch=lambda *a, **k: real)
+        self.assertEqual([c["kind"] for c in found], ["acknowledgement", "rejection"])
 
     def test_saved_and_ignored_messages_are_not_offered_again(self):
         ack, rej = correspondence.gmail_candidates(fetch=self.fetch)
